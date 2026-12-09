@@ -44,7 +44,7 @@ state = {
 ### Key functions
 - `getVisiblePeople()` — applies events up to the current cutoff date; returns the "as of now" or "as of projected date" view of people
 - `computeNeededNext(allPeople)` — returns hiring signal triggers (see Upcoming tab)
-- `migrateState(s)` — data migrations run on every load
+- `migrateState(s)` — data migrations run on every load. It converts any leftover `AFA1`/`AFA2` roles on people and events to `AFA`, and the app saves the result once.
 - `loadState()` — loads from Supabase only. On failure it throws, the app shows a banner, and `saveState()` refuses to write (`window._loadFailed`). There is no seed or localStorage fallback on load, because stale data could overwrite the real row.
 - `saveState()` — saves to Supabase and localStorage
 - `render()` — full re-render of current tab
@@ -64,8 +64,7 @@ state = {
 | SA   | Senior Advisor — pod leader |
 | LFA  | Lead Financial Advisor |
 | FA   | Financial Advisor |
-| AFA2 | Associate Financial Advisor 2 |
-| AFA1 | Associate Financial Advisor 1 |
+| AFA  | Associate Advisor (one level; the former AFA1 and AFA2 were merged in Dec 2026) |
 | CSC  | Client Service Coordinator |
 | CSA  | Client Service Associate |
 
@@ -98,7 +97,7 @@ state = {
 
 ### Promotion criteria
 Each role transition has tracked criteria checkboxes stored on the person object under `criteria`.  
-**AFA2 → FA** has 6 criteria: CFP exam, 12+ months, Mock Sequoia Assessment, SA sign-off, Client commitment, Investment Capstone.
+**AFA → FA** has 6 criteria, tracked for every AFA: CFP exam, 12+ months, Mock Sequoia Assessment, SA sign-off, Client commitment, Investment Capstone.
 
 ### Photos
 - Stored as base64 JPEG in `state.photoOverrides[personId]`, in the database only. `PHOTO_DATA`, `INITIAL_PEOPLE` and `INITIAL_EVENTS` are intentionally empty in the source.
