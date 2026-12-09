@@ -651,17 +651,6 @@ function migrateState(s) {
         if (_afaOld(ev[k])) { ev[k] = 'AFA'; window._needsMigrationSave = true; }
       });
     });
-    // A promotion into AFA by someone who is already an AFA no longer means anything.
-    const before = s.events.length;
-    s.events = s.events.filter(ev => {
-      if (ev.type !== 'promotion' || ev.toRole !== 'AFA') return true;
-      const person = s.people.find(x => x.id === ev.personId);
-      return !(person && person.role === 'AFA');
-    });
-    if (s.events.length !== before) {
-      console.log('[migrate] removed', before - s.events.length, 'AFA1 to AFA2 promotion events');
-      window._needsMigrationSave = true;
-    }
   }
   // Meeting notes — checklist of changes to make, shared via Supabase
   if (!Array.isArray(s.notes)) s.notes = [];
