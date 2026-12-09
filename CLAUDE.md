@@ -44,7 +44,7 @@ state = {
 ### Key functions
 - `getVisiblePeople()` — applies events up to the current cutoff date; returns the "as of now" or "as of projected date" view of people
 - `computeNeededNext(allPeople)` — returns hiring signal triggers (see Upcoming tab)
-- `migrateState(s)` — data migrations run on every load. It converts any leftover `AFA1`/`AFA2` roles on people and events to `AFA`, and the app saves the result once.
+- `migrateState(s)` — data migrations run on every load. It converts any leftover `AFA1`/`AFA2` roles to `AFA` and `FA` roles to `LFA` on people and events, and the app saves the result once.
 - `loadState()` — loads from Supabase only. On failure it throws, the app shows a banner, and `saveState()` refuses to write (`window._loadFailed`). There is no seed or localStorage fallback on load, because stale data could overwrite the real row.
 - `saveState()` — saves to Supabase and localStorage
 - `render()` — full re-render of current tab
@@ -63,12 +63,11 @@ state = {
 |------|-------------|
 | SA   | Senior Advisor — pod leader |
 | LFA  | Lead Financial Advisor |
-| FA   | Financial Advisor |
 | AFA  | Associate Advisor (one level; the former AFA1 and AFA2 were merged in Dec 2026) |
 | CSC  | Client Service Coordinator |
 | CSA  | Client Service Associate |
 
-**Support relationships:** stored as `supportsIds` array on each person. SA/LFA/FA have empty `supportsIds` (they're the ones supported).
+**Support relationships:** stored as `supportsIds` array on each person. SA/LFA have empty `supportsIds` (they're the ones supported).
 
 ---
 
@@ -96,8 +95,11 @@ state = {
 4. LFA with ≥$50M AUM and no AFA support
 
 ### Promotion criteria
-Each role transition has tracked criteria checkboxes stored on the person object under `criteria`.  
-**AFA → FA** has 6 criteria, tracked for every AFA: CFP exam, 12+ months, Mock Sequoia Assessment, SA sign-off, Client commitment, Investment Capstone.
+Each role transition has tracked criteria checkboxes stored on the person object under `criteria` (keyed by criterion, not by transition).  
+**AFA → LFA** is the only promotion path. There is no FA role (retired Dec 2026; former FAs became LFAs). It has 7 criteria, tracked for every AFA: CFP certification complete (`cfp_cert`), 24+ months in advisory role (`months_24`), Mock Sequoia Assessment, Senior Advisor sign-off, Investment Capstone, CSAT 4.75+, and 6 weeks training a replacement.
+Keys from retired criteria (`cfp_exam`, `months_12`, `client_commit`, `assoc_transitioned`, `aum_10m`) may still sit in old records. They are ignored.
+
+AUM is tracked for LFAs only. The $50M threshold means an LFA qualifies for a dedicated AFA.
 
 ### Photos
 - Stored as base64 JPEG in `state.photoOverrides[personId]`, in the database only. `PHOTO_DATA`, `INITIAL_PEOPLE` and `INITIAL_EVENTS` are intentionally empty in the source.
@@ -133,4 +135,3 @@ Each role transition has tracked criteria checkboxes stored on the person object
 ## Pending / possible future work
 - Remove debug `[auth]` and `[loadState]` console.log statements once auth is stable
 - Consider adding role for the Growth team (currently separate from advisory)
-- AUM thresholds: LFA triggers at $50M

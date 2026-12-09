@@ -569,11 +569,10 @@ const TEAMS = {
   Vista:  { tz: '',      sa: 'p_paul' },
 };
 
-const ROLES = ['SA','LFA','FA','AFA','CSA','CSC','Other'];
+const ROLES = ['SA','LFA','AFA','CSA','CSC','Other'];
 const ROLE_LABELS = {
   SA:'Senior Financial Advisor',
   LFA:'Lead Financial Advisor',
-  FA:'Financial Advisor',
   AFA:'Associate Advisor',
   CSA:'Client Service Associate',
   CSC:'Client Service Coordinator',
@@ -582,7 +581,6 @@ const ROLE_LABELS = {
 const ROLE_COLORS = {
   SA:    { bg:'#C8D8E8', text:'#1A3A5A' },
   LFA:   { bg:'#D4E4C0', text:'#2A4A10' },
-  FA:    { bg:'#E4D4E8', text:'#4A1A5A' },
   AFA:   { bg:'#F0DFC0', text:'#5A3A10' },
   CSA:   { bg:'#E9D3BC', text:'#5A3020' },
   CSC:   { bg:'#D8D4C8', text:'#3A3820' },
@@ -595,30 +593,24 @@ const CS_ARROW_COLORS = [
 ];
 
 const SUPPORT_MEMBER_ROLES = ['AFA','CSA','CSC'];
-const SUPPORT_LEAD_ROLES = ['SA','LFA','FA'];
+const SUPPORT_LEAD_ROLES = ['SA','LFA'];
 const SUPPORTABLE_BY = {
-  AFA:  ['SA','LFA','FA'],
-  CSA:  ['SA','LFA','FA','AFA'],
-  CSC:  ['SA','LFA','FA','AFA'],
+  AFA:  ['SA','LFA'],
+  CSA:  ['SA','LFA','AFA'],
+  CSC:  ['SA','LFA','AFA'],
 };
 
-const AUM_THRESHOLDS = { LFA: 50, FA: 10 };
+const AUM_THRESHOLDS = { LFA: 50 };
 
 const PROMO_CRITERIA = {
-  'AFA→FA': [
-    { key:'cfp_exam',        label:'CFP® exam passed' },
-    { key:'months_12',       label:'12+ months in advisory role' },
-    { key:'mock_sequoia',    label:'Mock Sequoia Assessment passed (Paul Layton)' },
-    { key:'sa_signoff',      label:'Senior Advisor sign-off received' },
-    { key:'client_commit',   label:'Committed to 1 client/month' },
-    { key:'invest_capstone', label:'Investment Capstone completed' },
-  ],
-  'FA→LFA': [
-    { key:'cfp_cert',          label:'CFP® certification complete' },
-    { key:'aum_10m',           label:'$10M+ in billed AUM (excl. transitioned assets)' },
-    { key:'csat_475',          label:'CSAT avg 4.75+ on Sequoia System' },
-    { key:'assoc_transitioned',label:'Associate responsibilities transitioned' },
-    { key:'trained_replacement',label:'6 weeks training replacement complete' },
+  'AFA→LFA': [
+    { key:'cfp_cert',            label:'CFP® certification complete' },
+    { key:'months_24',           label:'24+ months in advisory role' },
+    { key:'mock_sequoia',        label:'Mock Sequoia Assessment passed (Paul Layton)' },
+    { key:'sa_signoff',          label:'Senior Advisor sign-off received' },
+    { key:'invest_capstone',     label:'Investment Capstone completed' },
+    { key:'csat_475',            label:'CSAT avg 4.75+ on Sequoia System' },
+    { key:'trained_replacement', label:'6 weeks training replacement complete' },
   ],
 };
 
@@ -640,15 +632,17 @@ const INITIAL_EVENTS = [];
 
 function migrateState(s) {
   if (!s || !s.people) return s || { people: [], events: [], photoOverrides: {}, notes: [], lastSaved: null };
-  // AFA1 and AFA2 were merged into a single AFA role
-  const _afaOld = r => r === 'AFA1' || r === 'AFA2';
+  // AFA1 and AFA2 were merged into a single AFA role. The FA role was retired: FAs are now LFAs.
+  const _mapRole = r => (r === 'AFA1' || r === 'AFA2') ? 'AFA' : (r === 'FA' ? 'LFA' : r);
   s.people.forEach(p => {
-    if (_afaOld(p.role)) { p.role = 'AFA'; window._needsMigrationSave = true; }
+    const nr = _mapRole(p.role);
+    if (nr !== p.role) { p.role = nr; window._needsMigrationSave = true; }
   });
   if (Array.isArray(s.events)) {
     s.events.forEach(ev => {
       ['toRole','fromRole','role','newRole'].forEach(k => {
-        if (_afaOld(ev[k])) { ev[k] = 'AFA'; window._needsMigrationSave = true; }
+        const nr = _mapRole(ev[k]);
+        if (nr !== ev[k]) { ev[k] = nr; window._needsMigrationSave = true; }
       });
     });
   }
@@ -656,9 +650,9 @@ function migrateState(s) {
   if (!Array.isArray(s.notes)) s.notes = [];
   // Dismissed hiring signals (Upcoming tab) — array of stable signal keys
   if (!Array.isArray(s.dismissedSignals)) s.dismissedSignals = [];
-  // SA/LFA/FA are pod leaders — they don't list anyone in supportsIds; clear stale data
+  // SA/LFA are pod leaders — they don't list anyone in supportsIds; clear stale data
   s.people.forEach(p => {
-    if (['SA','LFA','FA'].includes(p.role)) p.supportsIds = [];
+    if (['SA','LFA'].includes(p.role)) p.supportsIds = [];
   });
   // Fix Ellen Dennis's new_hire event: supportsIds was incorrectly pointing to p29 (Oak LFA)
   // — should point to p_paul (Vista SA)
@@ -1327,8 +1321,7 @@ function avatarEl(p, size, bg, textColor, initials, hasPromo) {
 
 function criteriaBarEl(p) {
   let criteriaKey = null;
-  if (p.role === 'AFA') criteriaKey = 'AFA→FA';
-  else if (p.role === 'FA') criteriaKey = 'FA→LFA';
+  if (p.role === 'AFA') criteriaKey = 'AFA→LFA';
   if (!criteriaKey) return null;
   const crits = PROMO_CRITERIA[criteriaKey];
   if (!crits || !crits.length) return null;
@@ -1353,7 +1346,7 @@ function criteriaBarEl(p) {
 }
 
 function aumBarEl(p) {
-  if (!['LFA','FA'].includes(p.role) || p.aum === null) return null;
+  if (!['LFA'].includes(p.role) || p.aum === null) return null;
   const threshold = AUM_THRESHOLDS[p.role];
   const pct = Math.min(100, (p.aum / threshold) * 100);
   const qual = p.aum >= threshold;
@@ -1430,14 +1423,14 @@ function computeNeededNext(allPeople) {
   const needs = [];
   const active = allPeople.filter(p => p.status !== 'backfill');
 
-  // Helper: walk a personId up to their SA/LFA/FA pod leader
+  // Helper: walk a personId up to their SA/LFA pod leader
   function resolvePodLeaderId(personId) {
     const person = active.find(p => p.id === personId);
     if (!person) return null;
-    if (['SA','LFA','FA'].includes(person.role)) return personId;
+    if (['SA','LFA'].includes(person.role)) return personId;
     const lead = (person.supportsIds || []).find(lid => {
       const lp = active.find(p => p.id === lid);
-      return lp && ['SA','LFA','FA'].includes(lp.role);
+      return lp && ['SA','LFA'].includes(lp.role);
     });
     return lead || null;
   }
@@ -1474,7 +1467,7 @@ function computeNeededNext(allPeople) {
         icon: '📊',
         title: `${cs.first} ${cs.last} supporting ${podIds.size} pods`,
         detail: `${cs.role} on ${cs.team || 'unassigned'} is currently covering ${podIds.size} advisor pods. The recommended maximum is 4 pods per CS staff member — an additional CS hire is needed to reduce load.`,
-        rule: 'Triggered when a CSA or CSC has primary responsibility for more than 4 advisor pods (SA/LFA/FA).'
+        rule: 'Triggered when a CSA or CSC has primary responsibility for more than 4 advisor pods (SA/LFA).'
       });
     }
   });
@@ -1825,7 +1818,7 @@ function renderOverview(el, allPeople) {
   }
 
   const active = allPeople.filter(p => p.status !== 'backfill');
-  const seqCount  = active.filter(p => ['SA','LFA','FA'].includes(p.role)).length;
+  const seqCount  = active.filter(p => ['SA','LFA'].includes(p.role)).length;
   const assocCount = active.filter(p => ['AFA'].includes(p.role)).length;
   const csCount   = active.filter(p => ['CSA','CSC'].includes(p.role)).length;
   // "Planned" = still upcoming relative to the current view's cutoff (past promotions have already taken effect)
@@ -1861,7 +1854,7 @@ function renderOverview(el, allPeople) {
     const tc = TEAM_COLORS[team] || '#777';
     const teamTz = TEAMS[team]?.tz || '';
 
-    const teamSeq   = teamPeople.filter(p => ['SA','LFA','FA'].includes(p.role)).length;
+    const teamSeq   = teamPeople.filter(p => ['SA','LFA'].includes(p.role)).length;
     const teamAssoc = teamPeople.filter(p => ['AFA'].includes(p.role)).length;
     const teamCs    = teamPeople.filter(p => ['CSA','CSC'].includes(p.role)).length;
 
@@ -1889,9 +1882,9 @@ function renderOverview(el, allPeople) {
     // Member chips by role
     const membersDiv = document.createElement('div');
     membersDiv.className = 'ov-card-members';
-    // Group: Sequoias (SA/LFA/FA), Associates (AFA), CS (CSA/CSC)
+    // Group: Sequoias (SA/LFA), Associates (AFA), CS (CSA/CSC)
     const roleGroups = [
-      { roles:['SA','LFA','FA'],   label:'Seq' },
+      { roles:['SA','LFA'],   label:'Seq' },
       { roles:['AFA'],     label:'Assoc' },
       { roles:['CSA','CSC'],       label:'CS' },
     ];
@@ -1958,7 +1951,7 @@ function renderOverview(el, allPeople) {
   totalCard.className = 'stat-card';
   totalCard.innerHTML = `<h3 style="margin-bottom:6px">Total <span style="font-weight:400;color:var(--text-muted);font-size:12px">${active.length} people</span></h3>
     <div class="team-breakdown">
-      ${['SA','LFA','FA','AFA','CSA','CSC'].map(r => {
+      ${['SA','LFA','AFA','CSA','CSC'].map(r => {
         const n = active.filter(p => p.role===r).length;
         return n ? `<div class="team-row"><div class="dot" style="background:${ROLE_COLORS[r].bg}"></div><span style="font-size:10px;color:${ROLE_COLORS[r].text};font-weight:700">${r}</span><strong>${n}</strong></div>` : '';
       }).join('')}
@@ -1978,7 +1971,7 @@ function renderPodView(el, team, people, allPeople) {
 
   // Stats
   const active = people.filter(p => p.status !== 'backfill');
-  const seqCount   = active.filter(p => ['SA','LFA','FA'].includes(p.role)).length;
+  const seqCount   = active.filter(p => ['SA','LFA'].includes(p.role)).length;
   const assocCount = active.filter(p => ['AFA'].includes(p.role)).length;
   const csCount    = active.filter(p => ['CSA','CSC'].includes(p.role)).length;
   const leaveCount = people.filter(p => p.status === 'leave').length;
@@ -2074,11 +2067,10 @@ function renderPodView(el, team, people, allPeople) {
 function renderRoleGrid(el, team, people, allPeople) {
   const sa = people.find(p => p.role === 'SA');
   const lfas = people.filter(p => p.role === 'LFA').sort((a,b) => a.first.localeCompare(b.first));
-  const fas  = people.filter(p => p.role === 'FA').sort((a,b) => a.first.localeCompare(b.first));
   const afas = people.filter(p => p.role === 'AFA').sort((a,b) => {
     const r = a.role.localeCompare(b.role); return r !== 0 ? r : a.first.localeCompare(b.first);
   });
-  const _podLeaderIdsThisTeam = new Set(people.filter(p => ['SA','LFA','FA'].includes(p.role)).map(p => p.id));
+  const _podLeaderIdsThisTeam = new Set(people.filter(p => ['SA','LFA'].includes(p.role)).map(p => p.id));
   const csList = [
     // CS staff on this team
     ...people.filter(p => p.role === 'CSA' || p.role === 'CSC'),
@@ -2089,18 +2081,17 @@ function renderRoleGrid(el, team, people, allPeople) {
   const podLeaders = [];
   if (sa) podLeaders.push(sa);
   lfas.forEach(l => podLeaders.push(l));
-  fas.forEach(f => podLeaders.push(f));
 
   function primaryPodLeaderId(person) {
     if (!person.supportsIds || !person.supportsIds.length) return null;
     const leadId = person.supportsIds[0];
     const lead = allPeople.find(p => p.id === leadId);
-    return (lead && ['SA','LFA','FA'].includes(lead.role)) ? leadId : null;
+    return (lead && ['SA','LFA'].includes(lead.role)) ? leadId : null;
   }
   function resolvedPodIdForTarget(targetId) {
     const person = allPeople.find(p => p.id === targetId);
     if (!person) return null;
-    if (['SA','LFA','FA'].includes(person.role)) return targetId;
+    if (['SA','LFA'].includes(person.role)) return targetId;
     const lid = primaryPodLeaderId(person);
     return lid || null;
   }
@@ -2172,7 +2163,6 @@ function renderRoleGrid(el, team, people, allPeople) {
   const presentRoles = [];
   if (people.some(p => p.role === 'SA'))   presentRoles.push('SA');
   if (people.some(p => p.role === 'LFA'))  presentRoles.push('LFA');
-  if (people.some(p => p.role === 'FA'))   presentRoles.push('FA');
   if (people.some(p => p.role === 'AFA')) presentRoles.push('AFA');
 
   const grid = document.createElement('div');
@@ -2231,7 +2221,7 @@ function renderRoleGrid(el, team, people, allPeople) {
       if (primaryColor) cell.style.background = primaryColor + '0d';
 
       let cellPeople = [];
-      if (['SA','LFA','FA'].includes(role)) {
+      if (['SA','LFA'].includes(role)) {
         if (pl.role === role) cellPeople = [pl];
       } else {
         cellPeople = afas.filter(a => a.role === role && resolvedPodIdForTarget(a.id) === pl.id);
@@ -2291,11 +2281,10 @@ function renderRoleGrid(el, team, people, allPeople) {
 function renderSupportViewLayout(el, team, people, allPeople) {
   const sa = people.find(p => p.role === 'SA');
   const lfas = people.filter(p => p.role === 'LFA').sort((a,b) => a.first.localeCompare(b.first));
-  const fas  = people.filter(p => p.role === 'FA').sort((a,b) => a.first.localeCompare(b.first));
   const afas = people.filter(p => p.role === 'AFA').sort((a,b) => {
     const r = a.role.localeCompare(b.role); return r !== 0 ? r : a.first.localeCompare(b.first);
   });
-  const _podLeaderIdsThisTeam = new Set(people.filter(p => ['SA','LFA','FA'].includes(p.role)).map(p => p.id));
+  const _podLeaderIdsThisTeam = new Set(people.filter(p => ['SA','LFA'].includes(p.role)).map(p => p.id));
   const csList = [
     // CS staff on this team
     ...people.filter(p => p.role === 'CSA' || p.role === 'CSC'),
@@ -2306,18 +2295,17 @@ function renderSupportViewLayout(el, team, people, allPeople) {
   const podLeaders = [];
   if (sa) podLeaders.push(sa);
   lfas.forEach(l => podLeaders.push(l));
-  fas.forEach(f => podLeaders.push(f));
 
   function primaryPodLeaderId(person) {
     if (!person.supportsIds || !person.supportsIds.length) return null;
     const leadId = person.supportsIds[0];
     const lead = allPeople.find(p => p.id === leadId);
-    return (lead && ['SA','LFA','FA'].includes(lead.role)) ? leadId : null;
+    return (lead && ['SA','LFA'].includes(lead.role)) ? leadId : null;
   }
   function resolvedPodIdForTarget(targetId) {
     const person = allPeople.find(p => p.id === targetId);
     if (!person) return null;
-    if (['SA','LFA','FA'].includes(person.role)) return targetId;
+    if (['SA','LFA'].includes(person.role)) return targetId;
     const lid = primaryPodLeaderId(person);
     return lid || null;
   }
@@ -2845,23 +2833,23 @@ function openPersonModal(personId) {
   fg6.appendChild(ta);
   body.appendChild(fg6);
 
-  // Supports IDs — only for AFA, CSA, CSC (not for pod leaders SA/LFA/FA)
+  // Supports IDs — only for AFA, CSA, CSC (not for pod leaders SA/LFA)
   const supportsContainer = document.createElement('div');
-  if (!['SA','LFA','FA'].includes(person.role)) {
+  if (!['SA','LFA'].includes(person.role)) {
     buildPersonSupportsUI(person, supportsContainer);
   }
   body.appendChild(supportsContainer);
 
-  // Supported By — for SA, LFA, FA: reverse lookup showing who supports them
+  // Supported By — for SA, LFA: reverse lookup showing who supports them
   const supportedByPendingUpdates = [];
   const supportedByContainer = document.createElement('div');
-  if (['SA','LFA','FA'].includes(person.role)) {
+  if (['SA','LFA'].includes(person.role)) {
     buildSupportedByUI(person.id, person.team, supportedByContainer, supportedByPendingUpdates);
   }
   body.appendChild(supportedByContainer);
 
-  // AUM (for LFA/FA)
-  if (person.role === 'LFA' || person.role === 'FA') {
+  // AUM (for LFA)
+  if (person.role === 'LFA') {
     const fg8 = document.createElement('div');
     fg8.className = 'fg';
     const l8 = document.createElement('label');
@@ -2881,7 +2869,7 @@ function openPersonModal(personId) {
     aumNote.style.color = 'var(--text-muted)';
     aumNote.style.marginTop = '4px';
     const threshold = AUM_THRESHOLDS[person.role];
-    aumNote.textContent = '$' + threshold + 'M = qualifies for ' + (person.role === 'LFA' ? 'dedicated AFA' : 'FA→LFA milestone');
+    aumNote.textContent = '$' + threshold + 'M = qualifies for ' + 'dedicated AFA';
     fg8.appendChild(l8);
     fg8.appendChild(fi8);
     fg8.appendChild(aumNote);
@@ -2890,40 +2878,12 @@ function openPersonModal(personId) {
 
   // Promo criteria
   if (person.role === 'AFA') {
-    const crits = PROMO_CRITERIA['AFA→FA'];
+    const crits = PROMO_CRITERIA['AFA→LFA'];
     const critSection = document.createElement('div');
     critSection.className = 'criteria-section';
     const critTitle = document.createElement('div');
     critTitle.className = 'criteria-title';
-    critTitle.textContent = 'AFA→FA Criteria';
-    critSection.appendChild(critTitle);
-    crits.forEach(crit => {
-      const item = document.createElement('div');
-      item.className = 'criteria-item';
-      const cb = document.createElement('input');
-      cb.type = 'checkbox';
-      cb.checked = person.criteria[crit.key] || false;
-      cb.onchange = (e) => {
-        if (e.target.checked) {
-          person.criteria[crit.key] = true;
-        } else {
-          delete person.criteria[crit.key];
-        }
-      };
-      const lbl = document.createElement('label');
-      lbl.textContent = crit.label;
-      item.appendChild(cb);
-      item.appendChild(lbl);
-      critSection.appendChild(item);
-    });
-    body.appendChild(critSection);
-  } else if (person.role === 'FA') {
-    const crits = PROMO_CRITERIA['FA→LFA'];
-    const critSection = document.createElement('div');
-    critSection.className = 'criteria-section';
-    const critTitle = document.createElement('div');
-    critTitle.className = 'criteria-title';
-    critTitle.textContent = 'FA→LFA Criteria';
+    critTitle.textContent = 'AFA→LFA Criteria';
     critSection.appendChild(critTitle);
     crits.forEach(crit => {
       const item = document.createElement('div');
@@ -3199,18 +3159,18 @@ function openProjectedPersonModal(ev) {
     pendingUpdates.length = 0;
     if (['AFA','CSA','CSC'].includes(event.toRole)) {
       buildEventSupportsUI(event, supportsContainer);
-    } else if (['SA','LFA','FA'].includes(event.toRole) && event.toTeam) {
+    } else if (['SA','LFA'].includes(event.toRole) && event.toTeam) {
       buildSupportedByUI(personId, event.toTeam, supportsContainer, pendingUpdates);
     }
   }
   rebuildSupportsSection();
 
-  // AUM (for LFA/FA)
+  // AUM (for LFA)
   const aumContainer = document.createElement('div');
   body.appendChild(aumContainer);
   function rebuildAumSection() {
     aumContainer.innerHTML = '';
-    if (!['LFA','FA'].includes(event.toRole)) return;
+    if (!['LFA'].includes(event.toRole)) return;
     const fg8 = document.createElement('div'); fg8.className = 'fg';
     const l8 = document.createElement('label'); l8.className = 'fl'; l8.textContent = 'AUM ($M, billed)';
     const fi8 = document.createElement('input'); fi8.className = 'fi'; fi8.type = 'number'; fi8.step = '0.1';
@@ -3219,7 +3179,7 @@ function openProjectedPersonModal(ev) {
     const aumNote = document.createElement('div');
     aumNote.style.cssText = 'font-size:11px;color:var(--text-muted);margin-top:4px';
     const threshold = AUM_THRESHOLDS[event.toRole];
-    aumNote.textContent = '$' + threshold + 'M = qualifies for ' + (event.toRole === 'LFA' ? 'dedicated AFA' : 'FA→LFA milestone');
+    aumNote.textContent = '$' + threshold + 'M = qualifies for ' + 'dedicated AFA';
     fg8.appendChild(l8); fg8.appendChild(fi8); fg8.appendChild(aumNote);
     aumContainer.appendChild(fg8);
   }
@@ -3231,7 +3191,7 @@ function openProjectedPersonModal(ev) {
   function rebuildCriteriaSection() {
     criteriaContainer.innerHTML = '';
     rebuildAumSection();
-    const critKey = event.toRole === 'AFA' ? 'AFA→FA' : event.toRole === 'FA' ? 'FA→LFA' : null;
+    const critKey = event.toRole === 'AFA' ? 'AFA→LFA' : null;
     if (!critKey) return;
     const crits = PROMO_CRITERIA[critKey];
     const critSection = document.createElement('div'); critSection.className = 'criteria-section';
@@ -3499,7 +3459,7 @@ function openAddPersonModal(defaults = {}) {
   // Draft lives only in memory — not pushed to state until Save is clicked
   const person = {
     id: newId, first: '', last: '',
-    role: defaults.role || 'FA',
+    role: defaults.role || 'LFA',
     team: defaults.team || (currentTab !== 'overview' ? currentTab : 'Banyan'),
     dept: 'Advisory', status: 'active', criteria: {}, aum: null,
     supportsIds: defaults.supportsIds || []
@@ -3572,7 +3532,7 @@ function openAddPersonModal(defaults = {}) {
 
   // Supports
   const supportsContainer = document.createElement('div');
-  if (!['SA','LFA','FA'].includes(person.role)) {
+  if (!['SA','LFA'].includes(person.role)) {
     buildPersonSupportsUI(person, supportsContainer);
   }
   body.appendChild(supportsContainer);
@@ -3613,7 +3573,7 @@ function openAddPersonModal(defaults = {}) {
   fi1.focus();
 }
 
-// Builds a "Supported By" section for SA/LFA/FA — reverse lookup of who supports this person.
+// Builds a "Supported By" section for SA/LFA — reverse lookup of who supports this person.
 // pendingUpdates: array to collect {supporterId, personId, add} changes to apply on Save.
 // Appends checkbox items grouped under team headers (used when a CS person can
 // support advisors across any team). buildItem(advisor) returns the row element.
@@ -3747,12 +3707,12 @@ function buildPersonSupportsUI(person, containerEl) {
   } else {
     const visiblePeople = getVisiblePeople();
     const advisors = visiblePeople.filter(p =>
-      ['SA', 'LFA', 'FA'].includes(p.role) && p.id !== person.id && (isCS || p.team === person.team)
+      ['SA', 'LFA'].includes(p.role) && p.id !== person.id && (isCS || p.team === person.team)
     );
     if (advisors.length === 0) {
       const empty = document.createElement('div');
       empty.style.cssText = 'color:#999;font-size:12px;font-style:italic;padding:4px 0';
-      empty.textContent = isCS ? 'No SA / LFA / FA found.' : 'No SA / LFA / FA found on this team.';
+      empty.textContent = isCS ? 'No SA / LFA found.' : 'No SA / LFA found on this team.';
       supportList.appendChild(empty);
     } else {
       const buildItem = (ad) => {
@@ -3823,13 +3783,13 @@ function buildEventSupportsUI(event, containerEl) {
 
   const visiblePeople = getVisiblePeople();
   const advisors = visiblePeople.filter(p =>
-    ['SA', 'LFA', 'FA'].includes(p.role) && (isCS || p.team === event.toTeam)
+    ['SA', 'LFA'].includes(p.role) && (isCS || p.team === event.toTeam)
   );
 
   if (advisors.length === 0) {
     const empty = document.createElement('div');
     empty.style.cssText = 'color:#999;font-size:12px;font-style:italic;padding:4px 0';
-    empty.textContent = isCS ? 'No SA / LFA / FA found.' : 'No SA / LFA / FA found on this team.';
+    empty.textContent = isCS ? 'No SA / LFA found.' : 'No SA / LFA found on this team.';
     supportList.appendChild(empty);
   } else {
     const buildItem = (ad) => {
@@ -3861,11 +3821,11 @@ function buildEventSupportsUI(event, containerEl) {
 }
 
 // Rebuilds the dynamic supports/supported-by container inside an event modal.
-// Only shows "Supported By" for new_hire events where the role is SA/LFA/FA.
+// Only shows "Supported By" for new_hire events where the role is SA/LFA.
 function rebuildEventSupportsSection(event, container, pendingUpdates) {
   container.innerHTML = '';
   pendingUpdates.length = 0;
-  if (event.type === 'new_hire' && ['SA','LFA','FA'].includes(event.toRole) && event.toTeam) {
+  if (event.type === 'new_hire' && ['SA','LFA'].includes(event.toRole) && event.toTeam) {
     buildSupportedByUI('nh_' + event.id, event.toTeam, container, pendingUpdates);
   } else {
     buildEventSupportsUI(event, container);
