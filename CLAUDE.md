@@ -122,7 +122,6 @@ Each role transition has tracked criteria checkboxes stored on the person object
 - **`openPersonModal`** reads from `getVisiblePeople()` not `state.people`, so it shows post-event state (e.g. Cassie after her promotion)
 - **Incoming people** (new_hire events with future dates) have full edit parity with regular people — criteria and AUM stored on the event object itself
 - **`DOMContentLoaded render()` was removed** — render only fires after auth + data load completes
-- The `index.html` deployment copy must always be kept in sync manually
 
 ---
 
