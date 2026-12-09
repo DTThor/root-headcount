@@ -96,8 +96,8 @@ state = {
 
 ### Promotion criteria
 Each role transition has tracked criteria checkboxes stored on the person object under `criteria` (keyed by criterion, not by transition).  
-**AFA → LFA** is the only promotion path. There is no FA role (retired Dec 2026; former FAs became LFAs). It has 7 criteria, tracked for every AFA: CFP certification complete (`cfp_cert`), 24+ months in advisory role (`months_24`), Mock Sequoia Assessment, Senior Advisor sign-off, Investment Capstone, CSAT 4.75+, and 6 weeks training a replacement.
-Keys from retired criteria (`cfp_exam`, `months_12`, `client_commit`, `assoc_transitioned`, `aum_10m`) may still sit in old records. They are ignored.
+**AFA → LFA** is the only promotion path. There is no FA role (retired Dec 2026; former FAs became LFAs). It has 5 criteria, tracked for every AFA: CFP certification complete (`cfp_cert`), 24+ months in advisory role (`months_24`), Mock Sequoia Assessment, Senior Advisor sign-off, and Investment Capstone.
+Keys from retired criteria (`cfp_exam`, `months_12`, `client_commit`, `assoc_transitioned`, `aum_10m`, `csat_475`, `trained_replacement`) may still sit in old records. They are ignored.
 
 AUM is tracked for LFAs only. The $50M threshold means an LFA qualifies for a dedicated AFA.
 
